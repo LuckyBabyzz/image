@@ -1,0 +1,162 @@
+const $ = (s) => document.querySelector(s);
+const gallery = $("#gallery");
+const dialog = $("#adminDialog");
+let images = [];
+let token = localStorage.getItem("imageLibraryAdminToken") || "";
+let mode = "file";
+let toastTimer;
+
+function toast(message) {
+  const el = $("#toast");
+  el.textContent = message;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2300);
+}
+function message(text, error = true) {
+  const el = $("#dialogMessage");
+  el.textContent = text;
+  el.style.color = error ? "#f0a3a3" : "#9ddbb5";
+}
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+async function api(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(path, {...options, headers});
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "요청에 실패했습니다.");
+  return data;
+}
+async function loadImages() {
+  try {
+    const data = await api("/api/images");
+    images = data.images || [];
+    render();
+  } catch (e) {
+    gallery.innerHTML = `<div class="empty"><div class="empty-icon">!</div><strong>${escapeHtml(e.message)}</strong><p>Supabase 연결 및 테이블 설정을 확인해 주세요.</p></div>`;
+  }
+}
+function render() {
+  const query = $("#search").value.trim().toLowerCase();
+  const category = $("#categoryFilter").value;
+  const filtered = images.filter(item => {
+    const matchesText = `${item.title} ${item.note || ""} ${item.category || ""}`.toLowerCase().includes(query);
+    return matchesText && (!category || item.category === category);
+  });
+  $("#imageCount").textContent = `${images.length} IMAGES`;
+  $("#resultCount").textContent = `${filtered.length}개`;
+  if (!filtered.length) {
+    gallery.innerHTML = `<div class="empty"><div class="empty-icon">▧</div><strong>${images.length ? "검색 결과가 없습니다." : "아직 등록된 이미지가 없습니다."}</strong><p>${images.length ? "검색어나 카테고리를 바꿔보세요." : "관리자 메뉴에서 첫 이미지를 등록해 보세요."}</p></div>`;
+    return;
+  }
+  gallery.innerHTML = filtered.map(item => `
+    <article class="image-card">
+      <div class="preview">
+        <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" loading="lazy">
+        <span class="source-tag">${item.source_type === "upload" ? "UPLOADED" : "IMAGE URL"}</span>
+      </div>
+      <div class="card-body">
+        <div class="card-top"><span class="category">${escapeHtml(item.category)}</span></div>
+        <h3>${escapeHtml(item.title)}</h3>
+        <div class="note">${escapeHtml(item.note || " ")}</div>
+        <div class="card-actions">
+          <button class="button button-primary" data-copy="${escapeHtml(item.id)}">이미지 복사</button>
+          <button class="button" data-download="${escapeHtml(item.id)}">저장</button>
+          ${token ? `<button class="button delete-button" title="삭제" data-delete="${escapeHtml(item.id)}">×</button>` : ""}
+        </div>
+      </div>
+    </article>`).join("");
+}
+async function copyImage(item) {
+  try {
+    const response = await fetch(item.image_url, {mode:"cors"});
+    if (!response.ok) throw new Error("이미지를 가져오지 못했습니다.");
+    const blob = await response.blob();
+    if (!navigator.clipboard || !window.ClipboardItem) throw new Error("이 브라우저는 이미지 클립보드를 지원하지 않습니다.");
+    const type = blob.type.startsWith("image/") ? blob.type : "image/png";
+    await navigator.clipboard.write([new ClipboardItem({[type]: blob})]);
+    toast("이미지를 클립보드에 복사했어요.");
+  } catch (e) {
+    try {
+      await navigator.clipboard.writeText(item.image_url);
+      toast("이미지 주소를 복사했어요. (이미지 서버의 CORS 설정에 따라 주소 복사로 대체될 수 있어요.)");
+    } catch {
+      toast("복사할 수 없습니다. 이미지 저장을 이용해 주세요.");
+    }
+  }
+}
+async function downloadImage(item) {
+  try {
+    const response = await fetch(item.image_url, {mode:"cors"});
+    if (!response.ok) throw new Error();
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = item.title.replace(/[\\/:*?"<>|]/g, "_") || "image";
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(objectUrl);
+  } catch {
+    window.open(item.image_url, "_blank", "noopener");
+    toast("새 창에서 이미지를 열었어요. 이미지 메뉴에서 저장해 주세요.");
+  }
+}
+gallery.addEventListener("click", async e => {
+  const copyId = e.target.closest("[data-copy]")?.dataset.copy;
+  const downloadId = e.target.closest("[data-download]")?.dataset.download;
+  const deleteId = e.target.closest("[data-delete]")?.dataset.delete;
+  if (copyId) return copyImage(images.find(x => String(x.id) === copyId));
+  if (downloadId) return downloadImage(images.find(x => String(x.id) === downloadId));
+  if (deleteId && confirm("이 이미지를 보관함에서 삭제할까요?")) {
+    try { await api(`/api/images/${deleteId}`, {method:"DELETE"}); toast("삭제했습니다."); await loadImages(); }
+    catch (err) { toast(err.message); }
+  }
+});
+$("#search").addEventListener("input", render);
+$("#categoryFilter").addEventListener("change", render);
+$("#adminOpen").addEventListener("click", () => {
+  message("");
+  $("#loginPanel").hidden = !!token;
+  $("#uploadPanel").hidden = !token;
+  dialog.showModal();
+});
+dialog.addEventListener("click", e => { if (e.target === dialog || e.target.closest("[data-close]")) dialog.close(); });
+$("#loginButton").addEventListener("click", async () => {
+  try {
+    const data = await api("/api/login", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("#password").value})});
+    token = data.token;
+    localStorage.setItem("imageLibraryAdminToken", token);
+    $("#loginPanel").hidden = true; $("#uploadPanel").hidden = false;
+    $("#password").value = ""; message("관리자 로그인 완료", false); render();
+  } catch (e) { message(e.message); }
+});
+$("#password").addEventListener("keydown", e => { if (e.key === "Enter") $("#loginButton").click(); });
+document.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => {
+  mode = button.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b === button));
+  $("#fileField").hidden = mode !== "file";
+  $("#urlField").hidden = mode !== "url";
+  $("#fileInput").required = mode === "file";
+  $("#urlInput").required = mode === "url";
+}));
+$("#addForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const body = new FormData(form);
+  if (mode === "url") body.delete("file");
+  else body.delete("url");
+  $("#saveButton").disabled = true; $("#saveButton").textContent = "등록 중...";
+  try {
+    await api("/api/images", {method:"POST",body});
+    form.reset(); message("이미지를 등록했습니다.", false); toast("이미지를 등록했어요."); await loadImages();
+  } catch (err) { message(err.message); }
+  finally { $("#saveButton").disabled = false; $("#saveButton").textContent = "이미지 등록"; }
+});
+$("#logoutButton").addEventListener("click", () => {
+  token = ""; localStorage.removeItem("imageLibraryAdminToken");
+  $("#uploadPanel").hidden = true; $("#loginPanel").hidden = false; render();
+  message("로그아웃했습니다.", false);
+});
+loadImages();
