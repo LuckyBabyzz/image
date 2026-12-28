@@ -62,8 +62,8 @@ async function loadImages() {
     const data = await api("/api/images");
 
     images = data.images || [];
-
     render();
+
   } catch (e) {
     gallery.innerHTML = `
       <div class="empty">
@@ -96,7 +96,9 @@ function render() {
       <div class="empty">
         <div class="empty-icon">▧</div>
         <strong>
-          ${images.length ? "검색 결과가 없습니다." : "아직 등록된 이미지가 없습니다."}
+          ${images.length
+            ? "검색 결과가 없습니다."
+            : "아직 등록된 이미지가 없습니다."}
         </strong>
         <p>
           ${images.length
@@ -174,50 +176,32 @@ async function copyImage(item) {
       throw new Error("이 브라우저는 이미지 복사를 지원하지 않습니다.");
     }
 
-    const response = await fetch(item.image_url, {
-      mode: "cors"
-    });
+    const response = await fetch(item.image_url);
 
     if (!response.ok) {
-      throw new Error("이미지를 가져오지 못했습니다.");
+      throw new Error("이미지를 불러오지 못했습니다.");
     }
 
     const blob = await response.blob();
 
-    // GIF 원본 애니메이션 유지 시도
+    // GIF는 원본 형식 그대로 복사 시도
     if (blob.type === "image/gif") {
-      const html = `
-        <img
-          src="${escapeHtml(item.image_url)}"
-          alt="${escapeHtml(item.title)}"
-        >
-      `;
-
-      const clipboardData = {
-        "text/html": new Blob(
-          [html],
-          { type: "text/html" }
-        ),
-
-        "text/plain": new Blob(
-          [item.image_url],
-          { type: "text/plain" }
-        )
-      };
-
-      // 브라우저가 GIF 클립보드 형식을 지원하면 원본도 추가
       if (
         typeof ClipboardItem.supports === "function" &&
-        ClipboardItem.supports("image/gif")
+        !ClipboardItem.supports("image/gif")
       ) {
-        clipboardData["image/gif"] = blob;
+        throw new Error(
+          "현재 브라우저는 GIF 클립보드 복사를 지원하지 않습니다. 원본 GIF를 저장해 SOOP에 파일로 등록해 주세요."
+        );
       }
 
       await navigator.clipboard.write([
-        new ClipboardItem(clipboardData)
+        new ClipboardItem({
+          "image/gif": blob
+        })
       ]);
 
-      toast("GIF 복사를 완료했어요. SOOP에서 움직이는지 확인해 주세요.");
+      toast("GIF 원본 복사를 완료했어요.");
       return;
     }
 
@@ -251,11 +235,7 @@ async function copyImage(item) {
 
   } catch (e) {
     console.error(e);
-
-    toast(
-      e.message ||
-      "복사에 실패했습니다. 이미지 저장을 이용해 주세요."
-    );
+    toast(e.message || "이미지 복사에 실패했습니다.");
   }
 }
 
@@ -277,9 +257,7 @@ async function downloadImage(item) {
   if (!item) return;
 
   try {
-    const response = await fetch(item.image_url, {
-      mode: "cors"
-    });
+    const response = await fetch(item.image_url);
 
     if (!response.ok) {
       throw new Error();
@@ -311,7 +289,7 @@ async function downloadImage(item) {
 
   } catch (e) {
     window.open(item.image_url, "_blank", "noopener");
-    toast("새 창에서 이미지를 열었어요. 이미지 메뉴에서 저장해 주세요.");
+    toast("새 창에서 이미지를 열었어요.");
   }
 }
 
