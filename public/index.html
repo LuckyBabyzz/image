@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="ko">
 <head>
@@ -9,58 +10,219 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/"><span class="brand-mark">M</span><span>MY IMAGE LIBRARY<small>PERSONAL COLLECTION</small></span></a>
+    <a class="brand" href="/">
+      <span class="brand-mark">M</span>
+      <span>MY IMAGE LIBRARY<small>PERSONAL COLLECTION</small></span>
+    </a>
     <button class="button button-ghost" id="adminOpen">관리자</button>
   </header>
+
   <main class="shell">
     <section class="hero">
       <div class="eyebrow">YOUR CREATIVE ARCHIVE</div>
       <h1>이미지를 한곳에,<br><em>필요할 때 바로 복사.</em></h1>
       <p>자주 사용하는 이미지와 움짤을 모아두고 간편하게 꺼내 쓰세요.</p>
-      <div class="hero-meta"><span><i></i> LINK ACCESS</span><span id="imageCount">0 IMAGES</span></div>
+      <div class="hero-meta">
+        <span><i></i> LINK ACCESS</span>
+        <span id="imageCount">0 IMAGES</span>
+      </div>
     </section>
 
     <section class="toolbar">
-      <div class="search-wrap"><span>⌕</span><input id="search" type="search" placeholder="이미지 이름 검색"></div>
+      <div class="search-wrap">
+        <span>⌕</span>
+        <input id="search" type="search" placeholder="이미지 이름 검색">
+      </div>
       <select id="categoryFilter" aria-label="카테고리">
         <option value="">전체 카테고리</option>
-        <option>SOOP 시그</option><option>움짤</option><option>후원순위</option>
-        <option>방송 디자인</option><option>공지</option><option>기타</option>
+        <option>SOOP 시그</option>
+        <option>움짤</option>
+        <option>후원순위</option>
+        <option>방송 디자인</option>
+        <option>공지</option>
+        <option>기타</option>
       </select>
     </section>
 
     <section class="section-head">
-      <div><div class="eyebrow">COLLECTION</div><h2>내 이미지 보관함</h2></div>
+      <div>
+        <div class="eyebrow">COLLECTION</div>
+        <h2>내 이미지 보관함</h2>
+      </div>
       <span id="resultCount" class="muted">0개</span>
     </section>
+
     <div id="gallery" class="gallery">
-      <div class="empty"><div class="empty-icon">▧</div><strong>이미지를 불러오는 중...</strong></div>
+      <div class="empty">
+        <div class="empty-icon">▧</div>
+        <strong>이미지를 불러오는 중...</strong>
+      </div>
     </div>
-    <footer>MY IMAGE LIBRARY <span>·</span> YOUR ASSETS, ALWAYS READY</footer>
+
+    <footer>
+      MY IMAGE LIBRARY <span>·</span> YOUR ASSETS, ALWAYS READY
+    </footer>
   </main>
 
+  <!-- 관리자 창 -->
   <dialog id="adminDialog">
-    <div class="dialog-head"><div><div class="eyebrow">ADMIN ACCESS</div><h2>관리자 메뉴</h2></div><button class="close" data-close>×</button></div>
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow">ADMIN ACCESS</div>
+        <h2>관리자 메뉴</h2>
+      </div>
+      <button class="close" data-close>×</button>
+    </div>
+
     <div id="loginPanel">
       <p class="muted">이미지 등록 및 삭제를 위해 관리자 비밀번호를 입력하세요.</p>
-      <label>관리자 비밀번호<input id="password" type="password" placeholder="비밀번호" autocomplete="current-password"></label>
+      <label>
+        관리자 비밀번호
+        <input id="password" type="password" placeholder="비밀번호" autocomplete="current-password">
+      </label>
       <button class="button button-primary full" id="loginButton">로그인</button>
     </div>
+
     <div id="uploadPanel" hidden>
-      <div class="tabs"><button class="tab active" data-mode="file">파일 업로드</button><button class="tab" data-mode="url">이미지 URL</button></div>
+      <div class="tabs">
+        <button class="tab active" data-mode="file">파일 업로드</button>
+        <button class="tab" data-mode="url">이미지 URL</button>
+      </div>
+
       <form id="addForm">
-        <label>이미지 이름<input name="title" maxlength="100" required placeholder="예: 크리스마스 시그 1225"></label>
-        <label>카테고리<select name="category"><option>SOOP 시그</option><option>움짤</option><option>후원순위</option><option>방송 디자인</option><option>공지</option><option>기타</option></select></label>
-        <label id="fileField">이미지 파일<input name="file" id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
-        <label id="urlField" hidden>이미지 URL<input name="url" id="urlInput" type="url" placeholder="https://example.com/image.png"></label>
-        <label>메모 <span class="muted">(선택)</span><input name="note" maxlength="300" placeholder="크기, 용도 등"></label>
+        <label>
+          이미지 이름
+          <input name="title" maxlength="100" required placeholder="예: 크리스마스 시그 1225">
+        </label>
+
+        <label>
+          카테고리
+          <select name="category">
+            <option>SOOP 시그</option>
+            <option>움짤</option>
+            <option>후원순위</option>
+            <option>방송 디자인</option>
+            <option>공지</option>
+            <option>기타</option>
+          </select>
+        </label>
+
+        <label id="fileField">
+          이미지 파일
+          <input name="file" id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif">
+        </label>
+
+        <label id="urlField" hidden>
+          이미지 URL
+          <input name="url" id="urlInput" type="url" placeholder="https://example.com/image.png">
+        </label>
+
+        <label>
+          메모 <span class="muted">(선택)</span>
+          <input name="note" maxlength="300" placeholder="크기, 용도 등">
+        </label>
+
         <p class="hint">파일은 최대 12MB까지 등록할 수 있어요. GIF도 지원합니다.</p>
         <button class="button button-primary full" type="submit" id="saveButton">이미지 등록</button>
       </form>
+
       <button class="button button-ghost full logout" id="logoutButton">관리자 로그아웃</button>
     </div>
+
     <div id="dialogMessage" class="message" role="status"></div>
   </dialog>
+
+  <!-- 방송용 URL 설정 창 -->
+  <dialog id="overlayDialog">
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow">BROADCAST OVERLAY</div>
+        <h2>방송용 이미지 설정</h2>
+      </div>
+      <button class="close" id="overlayClose">×</button>
+    </div>
+
+    <div class="overlay-selected">
+      <img id="overlaySourceImage" alt="선택한 이미지">
+      <div>
+        <strong id="overlayImageTitle">이미지</strong>
+        <p class="muted">방송 화면에 표시할 설정을 조절하세요.</p>
+      </div>
+    </div>
+
+    <div class="overlay-preview-area">
+      <div class="overlay-preview-label">PREVIEW</div>
+      <div id="overlayPreview">
+        <img id="overlayPreviewImage" alt="미리보기">
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <div class="setting-heading">
+        <label for="overlayWidth">가로 크기</label>
+        <output id="overlayWidthValue">500px</output>
+      </div>
+      <input id="overlayWidth" type="range" min="50" max="1920" step="10" value="500">
+    </div>
+
+    <div class="setting-group">
+      <div class="setting-heading">
+        <label for="overlayHeight">세로 크기</label>
+        <output id="overlayHeightValue">300px</output>
+      </div>
+      <input id="overlayHeight" type="range" min="50" max="1080" step="10" value="300">
+    </div>
+
+    <label class="ratio-option">
+      <input id="overlayKeepRatio" type="checkbox" checked>
+      원본 이미지 비율 유지
+    </label>
+
+    <div class="setting-group">
+      <div class="setting-heading">
+        <label for="overlayOpacity">투명도</label>
+        <output id="overlayOpacityValue">100%</output>
+      </div>
+      <input id="overlayOpacity" type="range" min="0" max="100" step="5" value="100">
+    </div>
+
+    <div class="setting-group">
+      <div class="setting-heading">
+        <label for="overlayPositionX">가로 위치</label>
+        <output id="overlayPositionXValue">50%</output>
+      </div>
+      <input id="overlayPositionX" type="range" min="0" max="100" value="50">
+    </div>
+
+    <div class="setting-group">
+      <div class="setting-heading">
+        <label for="overlayPositionY">세로 위치</label>
+        <output id="overlayPositionYValue">50%</output>
+      </div>
+      <input id="overlayPositionY" type="range" min="0" max="100" value="50">
+    </div>
+
+    <p class="hint">
+      설정을 저장하면 해당 이미지의 방송용 URL이 발급됩니다.
+      기존 URL이 있다면 같은 주소로 설정이 업데이트됩니다.
+    </p>
+
+    <button class="button button-primary full" id="createOverlayButton">
+      설정 저장 및 방송용 URL 생성
+    </button>
+
+    <div id="overlayUrlArea" hidden>
+      <label>
+        방송용 URL
+        <input id="overlayUrl" type="url" readonly>
+      </label>
+      <button class="button full" id="copyOverlayUrlButton">방송용 URL 복사</button>
+      <p class="hint">SOOP 프릭샷의 브라우저 소스에 이 주소를 입력하세요.</p>
+    </div>
+
+    <div id="overlayMessage" class="message" role="status"></div>
+  </dialog>
+
   <div id="toast" class="toast" role="status"></div>
   <script src="/app.js"></script>
 </body>
