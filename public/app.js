@@ -1,13 +1,15 @@
 
-const $ = (s) => document.querySelector(s);
+const $ = (selector) => document.querySelector(selector);
 
 const gallery = $("#gallery");
 const dialog = $("#adminDialog");
+const overlayDialog = $("#overlayDialog");
 
 let images = [];
 let token = localStorage.getItem("imageLibraryAdminToken") || "";
 let mode = "file";
 let toastTimer;
+let selectedOverlayImage = null;
 
 function toast(message) {
   const el = $("#toast");
@@ -22,6 +24,12 @@ function toast(message) {
 
 function message(text, error = true) {
   const el = $("#dialogMessage");
+  el.textContent = text;
+  el.style.color = error ? "#f0a3a3" : "#9ddbb5";
+}
+
+function overlayMessage(text, error = true) {
+  const el = $("#overlayMessage");
   el.textContent = text;
   el.style.color = error ? "#f0a3a3" : "#9ddbb5";
 }
@@ -57,13 +65,13 @@ async function api(path, options = {}) {
   return data;
 }
 
+// 이미지 목록 불러오기
 async function loadImages() {
   try {
     const data = await api("/api/images");
 
     images = data.images || [];
     render();
-
   } catch (e) {
     gallery.innerHTML = `
       <div class="empty">
@@ -75,6 +83,7 @@ async function loadImages() {
   }
 }
 
+// 이미지 카드 출력
 function render() {
   const query = $("#search").value.trim().toLowerCase();
   const category = $("#categoryFilter").value;
@@ -142,9 +151,9 @@ function render() {
 
           <button
             class="button"
-            data-link="${escapeHtml(item.id)}"
+            data-overlay="${escapeHtml(item.id)}"
           >
-            링크 복사
+            방송용 URL 생성
           </button>
 
           <button
@@ -167,7 +176,7 @@ function render() {
   `).join("");
 }
 
-// 이미지 복사
+// 일반 이미지 복사
 async function copyImage(item) {
   if (!item) return;
 
@@ -184,28 +193,12 @@ async function copyImage(item) {
 
     const blob = await response.blob();
 
-    // GIF는 원본 형식 그대로 복사 시도
+    // GIF는 애니메이션을 클립보드에 보존할 수 없어 방송용 URL 사용 안내
     if (blob.type === "image/gif") {
-      if (
-        typeof ClipboardItem.supports === "function" &&
-        !ClipboardItem.supports("image/gif")
-      ) {
-        throw new Error(
-          "현재 브라우저는 GIF 클립보드 복사를 지원하지 않습니다. 원본 GIF를 저장해 SOOP에 파일로 등록해 주세요."
-        );
-      }
-
-      await navigator.clipboard.write([
-        new ClipboardItem({
-          "image/gif": blob
-        })
-      ]);
-
-      toast("GIF 원본 복사를 완료했어요.");
+      toast("GIF는 방송용 URL 생성으로 사용해 주세요.");
       return;
     }
 
-    // 일반 이미지는 PNG로 복사
     const bitmap = await createImageBitmap(blob);
 
     const canvas = document.createElement("canvas");
@@ -232,23 +225,9 @@ async function copyImage(item) {
     ]);
 
     toast("이미지를 복사했어요.");
-
   } catch (e) {
     console.error(e);
     toast(e.message || "이미지 복사에 실패했습니다.");
-  }
-}
-
-// 이미지 주소 복사
-async function copyImageLink(item) {
-  if (!item) return;
-
-  try {
-    await navigator.clipboard.writeText(item.image_url);
-    toast("이미지 주소를 복사했어요.");
-  } catch (e) {
-    console.error(e);
-    toast("이미지 주소 복사에 실패했습니다.");
   }
 }
 
@@ -286,17 +265,86 @@ async function downloadImage(item) {
     a.remove();
 
     setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-
   } catch (e) {
     window.open(item.image_url, "_blank", "noopener");
     toast("새 창에서 이미지를 열었어요.");
   }
 }
 
-// 이미지 카드 버튼 이벤트
+// 방송용 설정값 읽기
+function getOverlaySettings() {
+  return {
+    width: Number($("#overlayWidth").value),
+    height: Number($("#overlayHeight").value),
+    opacity: Number($("#overlayOpacity").value) / 100,
+    keep_aspect_ratio: $("#overlayKeepRatio").checked,
+    position_x: Number($("#overlayPositionX").value),
+    position_y: Number($("#overlayPositionY").value)
+  };
+}
+
+// 미리보기 업데이트
+function updateOverlayPreview() {
+  const settings = getOverlaySettings();
+  const image = $("#overlayPreviewImage");
+
+  $("#overlayWidthValue").textContent = `${settings.width}px`;
+  $("#overlayHeightValue").textContent = `${settings.height}px`;
+  $("#overlayOpacityValue").textContent =
+    `${Math.round(settings.opacity * 100)}%`;
+  $("#overlayPositionXValue").textContent =
+    `${settings.position_x}%`;
+  $("#overlayPositionYValue").textContent =
+    `${settings.position_y}%`;
+
+  image.style.opacity = settings.opacity;
+
+  const preview = $("#overlayPreview");
+  const scale = Math.min(
+    1,
+    170 / settings.width,
+    145 / settings.height
+  );
+
+  image.style.width = `${settings.width * scale}px`;
+  image.style.height = `${settings.height * scale}px`;
+
+  image.style.objectFit =
+    settings.keep_aspect_ratio ? "contain" : "fill";
+}
+
+// 방송용 설정창 열기
+function openOverlaySettings(item) {
+  if (!token) {
+    toast("방송용 URL 생성은 관리자 로그인 후 사용할 수 있어요.");
+    return;
+  }
+
+  selectedOverlayImage = item;
+
+  $("#overlaySourceImage").src = item.image_url;
+  $("#overlayPreviewImage").src = item.image_url;
+  $("#overlayImageTitle").textContent = item.title;
+
+  $("#overlayWidth").value = 500;
+  $("#overlayHeight").value = 300;
+  $("#overlayOpacity").value = 100;
+  $("#overlayKeepRatio").checked = true;
+  $("#overlayPositionX").value = 50;
+  $("#overlayPositionY").value = 50;
+
+  $("#overlayUrlArea").hidden = true;
+  $("#overlayUrl").value = "";
+  overlayMessage("");
+
+  updateOverlayPreview();
+  overlayDialog.showModal();
+}
+
+// 카드 버튼 이벤트
 gallery.addEventListener("click", async e => {
   const copyId = e.target.closest("[data-copy]")?.dataset.copy;
-  const linkId = e.target.closest("[data-link]")?.dataset.link;
+  const overlayId = e.target.closest("[data-overlay]")?.dataset.overlay;
   const downloadId = e.target.closest("[data-download]")?.dataset.download;
   const deleteId = e.target.closest("[data-delete]")?.dataset.delete;
 
@@ -306,9 +354,9 @@ gallery.addEventListener("click", async e => {
     );
   }
 
-  if (linkId) {
-    return copyImageLink(
-      images.find(x => String(x.id) === linkId)
+  if (overlayId) {
+    return openOverlaySettings(
+      images.find(x => String(x.id) === overlayId)
     );
   }
 
@@ -326,10 +374,96 @@ gallery.addEventListener("click", async e => {
 
       toast("삭제했습니다.");
       await loadImages();
-
     } catch (err) {
       toast(err.message);
     }
+  }
+});
+
+// 설정 조절 시 미리보기 갱신
+[
+  "#overlayWidth",
+  "#overlayHeight",
+  "#overlayOpacity",
+  "#overlayKeepRatio",
+  "#overlayPositionX",
+  "#overlayPositionY"
+].forEach(selector => {
+  $(selector).addEventListener("input", updateOverlayPreview);
+  $(selector).addEventListener("change", updateOverlayPreview);
+});
+
+// 비율 유지 기능
+$("#overlayKeepRatio").addEventListener("change", () => {
+  updateOverlayPreview();
+});
+
+// 방송용 설정 저장 및 URL 생성
+$("#createOverlayButton").addEventListener("click", async () => {
+  if (!selectedOverlayImage) return;
+
+  const button = $("#createOverlayButton");
+  button.disabled = true;
+  button.textContent = "저장 중...";
+
+  overlayMessage("");
+
+  try {
+    const settings = getOverlaySettings();
+
+    const data = await api("/api/overlays", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        image_id: selectedOverlayImage.id,
+        ...settings
+      })
+    });
+
+    const publicToken = data.overlay.public_token;
+
+    const url =
+      `${location.origin}/overlay.html?id=${encodeURIComponent(publicToken)}`;
+
+    $("#overlayUrl").value = url;
+    $("#overlayUrlArea").hidden = false;
+
+    overlayMessage("설정을 저장하고 방송용 URL을 생성했어요.", false);
+    toast("방송용 URL 생성 완료");
+  } catch (e) {
+    console.error(e);
+    overlayMessage(e.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "설정 저장 및 방송용 URL 생성";
+  }
+});
+
+// 방송용 URL 복사
+$("#copyOverlayUrlButton").addEventListener("click", async () => {
+  const url = $("#overlayUrl").value;
+
+  if (!url) return;
+
+  try {
+    await navigator.clipboard.writeText(url);
+    toast("방송용 URL을 복사했어요.");
+  } catch (e) {
+    $("#overlayUrl").select();
+    toast("주소를 선택했어요. Ctrl+C로 복사해 주세요.");
+  }
+});
+
+// 방송용 설정창 닫기
+$("#overlayClose").addEventListener("click", () => {
+  overlayDialog.close();
+});
+
+overlayDialog.addEventListener("click", e => {
+  if (e.target === overlayDialog) {
+    overlayDialog.close();
   }
 });
 
@@ -379,12 +513,10 @@ $("#loginButton").addEventListener("click", async () => {
 
     $("#loginPanel").hidden = true;
     $("#uploadPanel").hidden = false;
-
     $("#password").value = "";
 
     message("관리자 로그인 완료", false);
     render();
-
   } catch (e) {
     message(e.message);
   }
@@ -442,10 +574,8 @@ $("#addForm").addEventListener("submit", async e => {
     toast("이미지를 등록했어요.");
 
     await loadImages();
-
   } catch (err) {
     message(err.message);
-
   } finally {
     $("#saveButton").disabled = false;
     $("#saveButton").textContent = "이미지 등록";
@@ -462,7 +592,6 @@ $("#logoutButton").addEventListener("click", () => {
   $("#loginPanel").hidden = false;
 
   render();
-
   message("로그아웃했습니다.", false);
 });
 
