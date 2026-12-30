@@ -193,7 +193,6 @@ async function copyImage(item) {
 
     const blob = await response.blob();
 
-    // GIF는 애니메이션을 클립보드에 보존할 수 없어 방송용 URL 사용 안내
     if (blob.type === "image/gif") {
       toast("GIF는 방송용 URL 생성으로 사용해 주세요.");
       return;
@@ -299,7 +298,6 @@ function updateOverlayPreview() {
 
   image.style.opacity = settings.opacity;
 
-  const preview = $("#overlayPreview");
   const scale = Math.min(
     1,
     170 / settings.width,
@@ -424,8 +422,9 @@ $("#createOverlayButton").addEventListener("click", async () => {
 
     const publicToken = data.overlay.public_token;
 
+    // 방송용 주소를 /overlay/ 경로로 변경
     const url =
-      `${location.origin}/overlay.html?id=${encodeURIComponent(publicToken)}`;
+      `${location.origin}/overlay/?id=${encodeURIComponent(publicToken)}`;
 
     $("#overlayUrl").value = url;
     $("#overlayUrlArea").hidden = false;
