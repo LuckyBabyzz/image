@@ -27,16 +27,11 @@
 
     <section class="hero">
       <div class="eyebrow">MY PERSONAL IMAGE ARCHIVE</div>
-
       <h1>
         ANG CHERRY TEST<br>
         <em>IMAGE LIBRARY🍒</em>
       </h1>
-
-      <p>
-        이미지를 한곳에 보관하고 언제든 편리하게 사용하세요.
-      </p>
-
+      <p>이미지를 한곳에 보관하고 언제든 편리하게 사용하세요.</p>
       <div class="hero-meta">
         <span><i></i> IMAGE STORAGE</span>
         <span>PUBLIC ACCESS</span>
@@ -47,11 +42,7 @@
     <section class="toolbar">
       <div class="search-wrap">
         <span>⌕</span>
-        <input
-          type="search"
-          id="search"
-          placeholder="이미지 이름 또는 설명 검색"
-        >
+        <input type="search" id="search" placeholder="이미지 이름, 번호 또는 설명 검색">
       </div>
 
       <select id="categoryFilter">
@@ -62,6 +53,19 @@
         <option value="배경">배경</option>
         <option value="기타">기타</option>
       </select>
+
+      <select id="numberSort">
+        <option value="newest">최신 등록순</option>
+        <option value="asc">번호 오름차순</option>
+        <option value="desc">번호 내림차순</option>
+      </select>
+
+      <select id="numberRange">
+        <option value="all">전체 번호</option>
+        <option value="under10000">0 - 9999</option>
+        <option value="over10000">10000 이상</option>
+        <option value="none">번호 미등록</option>
+      </select>
     </section>
 
     <section>
@@ -70,7 +74,6 @@
           <div class="eyebrow">COLLECTION</div>
           <h2>내 이미지 보관함</h2>
         </div>
-
         <span class="muted" id="resultCount">0개</span>
       </div>
 
@@ -98,25 +101,16 @@
         <div class="eyebrow">ADMINISTRATION</div>
         <h2>관리자 로그인</h2>
       </div>
-
       <button class="close" data-close type="button">×</button>
     </div>
 
     <section id="loginPanel">
       <label>
         관리자 비밀번호
-        <input
-          type="password"
-          id="password"
-          placeholder="비밀번호 입력"
-        >
+        <input type="password" id="password" placeholder="비밀번호 입력">
       </label>
 
-      <button
-        class="button button-primary full"
-        id="loginButton"
-        type="button"
-      >
+      <button class="button button-primary full" id="loginButton" type="button">
         로그인
       </button>
     </section>
@@ -124,33 +118,26 @@
     <section id="uploadPanel" hidden>
 
       <div class="tabs">
-        <button
-          class="tab active"
-          type="button"
-          data-mode="file"
-        >
-          파일 업로드
-        </button>
-
-        <button
-          class="tab"
-          type="button"
-          data-mode="url"
-        >
-          이미지 URL 등록
-        </button>
+        <button class="tab active" type="button" data-mode="file">파일 업로드</button>
+        <button class="tab" type="button" data-mode="url">이미지 URL 등록</button>
       </div>
 
       <form id="addForm">
 
         <label>
           이미지 이름
+          <input type="text" name="title" placeholder="이미지 이름" maxlength="100" required>
+        </label>
+
+        <label>
+          이미지 번호
           <input
-            type="text"
-            name="title"
-            placeholder="이미지 이름"
-            maxlength="100"
-            required
+            type="number"
+            name="image_number"
+            id="imageNumber"
+            placeholder="예: 224, 1225, 10000"
+            min="0"
+            step="1"
           >
         </label>
 
@@ -167,12 +154,7 @@
 
         <label>
           설명
-          <input
-            type="text"
-            name="note"
-            placeholder="이미지 설명 (선택)"
-            maxlength="300"
-          >
+          <input type="text" name="note" placeholder="이미지 설명 (선택)" maxlength="300">
         </label>
 
         <div id="fileField">
@@ -200,21 +182,13 @@
           </label>
         </div>
 
-        <button
-          class="button button-primary full"
-          id="saveButton"
-          type="submit"
-        >
+        <button class="button button-primary full" id="saveButton" type="submit">
           이미지 등록
         </button>
 
       </form>
 
-      <button
-        class="button button-ghost full logout"
-        id="logoutButton"
-        type="button"
-      >
+      <button class="button button-ghost full logout" id="logoutButton" type="button">
         로그아웃
       </button>
 
@@ -232,13 +206,11 @@
         <div class="eyebrow">BROADCAST OVERLAY</div>
         <h2>방송용 이미지 설정</h2>
       </div>
-
       <button class="close" id="overlayClose" type="button">×</button>
     </div>
 
     <div class="overlay-selected">
       <img id="overlaySourceImage" src="" alt="선택한 이미지">
-
       <div>
         <strong id="overlayImageTitle">이미지 이름</strong>
         <p class="muted">방송 화면에 표시할 이미지</p>
@@ -247,7 +219,6 @@
 
     <div class="overlay-preview-area">
       <div class="overlay-preview-label">LIVE PREVIEW</div>
-
       <div id="overlayPreview">
         <img id="overlayPreviewImage" src="" alt="미리보기">
       </div>
@@ -258,7 +229,6 @@
         <label for="overlayWidth">가로 크기</label>
         <output id="overlayWidthValue">500px</output>
       </div>
-
       <input type="range" id="overlayWidth" min="50" max="1920" value="500">
     </div>
 
@@ -267,7 +237,6 @@
         <label for="overlayHeight">세로 크기</label>
         <output id="overlayHeightValue">300px</output>
       </div>
-
       <input type="range" id="overlayHeight" min="50" max="1080" value="300">
     </div>
 
@@ -276,7 +245,6 @@
         <label for="overlayOpacity">투명도</label>
         <output id="overlayOpacityValue">100%</output>
       </div>
-
       <input type="range" id="overlayOpacity" min="0" max="100" value="100">
     </div>
 
@@ -285,7 +253,6 @@
         <label for="overlayPositionX">가로 위치</label>
         <output id="overlayPositionXValue">50%</output>
       </div>
-
       <input type="range" id="overlayPositionX" min="0" max="100" value="50">
     </div>
 
@@ -294,7 +261,6 @@
         <label for="overlayPositionY">세로 위치</label>
         <output id="overlayPositionYValue">50%</output>
       </div>
-
       <input type="range" id="overlayPositionY" min="0" max="100" value="50">
     </div>
 
@@ -303,11 +269,7 @@
       이미지 비율 유지
     </label>
 
-    <button
-      class="button button-primary full"
-      id="createOverlayButton"
-      type="button"
-    >
+    <button class="button button-primary full" id="createOverlayButton" type="button">
       설정 저장 및 방송용 URL 생성
     </button>
 
@@ -316,12 +278,7 @@
         방송용 URL
         <input type="text" id="overlayUrl" readonly>
       </label>
-
-      <button
-        class="button full"
-        id="copyOverlayUrlButton"
-        type="button"
-      >
+      <button class="button full" id="copyOverlayUrlButton" type="button">
         URL 복사
       </button>
     </div>
