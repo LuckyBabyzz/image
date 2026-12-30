@@ -65,6 +65,31 @@ async function api(path, options = {}) {
   return data;
 }
 
+// GIF 이미지인지 확인
+function isGifImage(item) {
+  const mimeType = String(
+    item.mime_type ||
+    item.content_type ||
+    item.file_type ||
+    item.mimeType ||
+    ""
+  ).toLowerCase();
+
+  if (mimeType === "image/gif") {
+    return true;
+  }
+
+  try {
+    const url = new URL(item.image_url, location.origin);
+    return url.pathname.toLowerCase().endsWith(".gif");
+  } catch (e) {
+    return String(item.image_url || "")
+      .split("?")[0]
+      .toLowerCase()
+      .endsWith(".gif");
+  }
+}
+
 // 이미지 목록 불러오기
 async function loadImages() {
   try {
@@ -119,66 +144,82 @@ function render() {
     return;
   }
 
-  gallery.innerHTML = filtered.map(item => `
-    <article class="image-card">
-      <div class="preview">
-        <img
-          src="${escapeHtml(item.image_url)}"
-          alt="${escapeHtml(item.title)}"
-          loading="lazy"
-        >
-        <span class="source-tag">
-          ${item.source_type === "upload" ? "UPLOADED" : "IMAGE URL"}
-        </span>
-      </div>
+  gallery.innerHTML = filtered.map(item => {
+    const isGif = isGifImage(item);
 
-      <div class="card-body">
-        <div class="card-top">
-          <span class="category">${escapeHtml(item.category)}</span>
+    return `
+      <article class="image-card">
+        <div class="preview">
+          <img
+            src="${escapeHtml(item.image_url)}"
+            alt="${escapeHtml(item.title)}"
+            loading="lazy"
+          >
+          <span class="source-tag">
+            ${isGif
+              ? "GIF"
+              : item.source_type === "upload"
+                ? "UPLOADED"
+                : "IMAGE URL"}
+          </span>
         </div>
 
-        <h3>${escapeHtml(item.title)}</h3>
+        <div class="card-body">
+          <div class="card-top">
+            <span class="category">${escapeHtml(item.category)}</span>
+          </div>
 
-        <div class="note">${escapeHtml(item.note || " ")}</div>
+          <h3>${escapeHtml(item.title)}</h3>
 
-        <div class="card-actions">
-          <button
-            class="button button-primary"
-            data-copy="${escapeHtml(item.id)}"
-          >
-            이미지 복사
-          </button>
+          <div class="note">${escapeHtml(item.note || " ")}</div>
 
-          <button
-            class="button"
-            data-overlay="${escapeHtml(item.id)}"
-          >
-            방송용 URL 생성
-          </button>
+          <div class="card-actions">
 
-          <button
-            class="button"
-            data-download="${escapeHtml(item.id)}"
-          >
-            저장
-          </button>
+            ${isGif ? `
+              <button
+                class="button button-primary"
+                data-overlay="${escapeHtml(item.id)}"
+              >
+                방송용 URL 생성
+              </button>
+            ` : `
+              <button
+                class="button button-primary"
+                data-copy="${escapeHtml(item.id)}"
+              >
+                이미지 복사
+              </button>
+            `}
 
-          ${token ? `
             <button
-              class="button delete-button"
-              title="삭제"
-              data-delete="${escapeHtml(item.id)}"
-            >×</button>
-          ` : ""}
+              class="button"
+              data-download="${escapeHtml(item.id)}"
+            >
+              저장
+            </button>
+
+            ${token ? `
+              <button
+                class="button delete-button"
+                title="삭제"
+                data-delete="${escapeHtml(item.id)}"
+              >×</button>
+            ` : ""}
+          </div>
         </div>
-      </div>
-    </article>
-  `).join("");
+      </article>
+    `;
+  }).join("");
 }
 
 // 일반 이미지 복사
 async function copyImage(item) {
   if (!item) return;
+
+  if (isGifImage(item)) {
+    toast("GIF 이미지는 방송용 URL을 사용해 주세요.");
+    return;
+  }
 
   try {
     if (!navigator.clipboard || !window.ClipboardItem) {
@@ -194,7 +235,7 @@ async function copyImage(item) {
     const blob = await response.blob();
 
     if (blob.type === "image/gif") {
-      toast("GIF는 방송용 URL 생성으로 사용해 주세요.");
+      toast("GIF 이미지는 방송용 URL을 사용해 주세요.");
       return;
     }
 
@@ -313,6 +354,11 @@ function updateOverlayPreview() {
 
 // 방송용 설정창 열기
 function openOverlaySettings(item) {
+  if (!item || !isGifImage(item)) {
+    toast("GIF 이미지에서만 방송용 URL을 생성할 수 있어요.");
+    return;
+  }
+
   if (!token) {
     toast("방송용 URL 생성은 관리자 로그인 후 사용할 수 있어요.");
     return;
@@ -398,7 +444,7 @@ $("#overlayKeepRatio").addEventListener("change", () => {
 
 // 방송용 설정 저장 및 URL 생성
 $("#createOverlayButton").addEventListener("click", async () => {
-  if (!selectedOverlayImage) return;
+  if (!selectedOverlayImage || !isGifImage(selectedOverlayImage)) return;
 
   const button = $("#createOverlayButton");
   button.disabled = true;
@@ -422,7 +468,6 @@ $("#createOverlayButton").addEventListener("click", async () => {
 
     const publicToken = data.overlay.public_token;
 
-    // 방송용 주소를 /overlay/ 경로로 변경
     const url =
       `${location.origin}/overlay/?id=${encodeURIComponent(publicToken)}`;
 
