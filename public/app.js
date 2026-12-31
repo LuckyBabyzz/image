@@ -370,13 +370,25 @@ async function copyImage(item) {
 
 // 방송용 설정값 읽기
 function getOverlaySettings() {
+  const width = Math.min(
+    500,
+    Math.max(50, Number($("#overlayWidth").value) || 500)
+  );
+
+  const height = Math.min(
+    300,
+    Math.max(50, Number($("#overlayHeight").value) || 300)
+  );
+
   return {
-    width: Number($("#overlayWidth").value),
-    height: Number($("#overlayHeight").value),
+    width,
+    height,
     opacity: Number($("#overlayOpacity").value) / 100,
     keep_aspect_ratio: $("#overlayKeepRatio").checked,
-    position_x: Number($("#overlayPositionX").value),
-    position_y: Number($("#overlayPositionY").value)
+
+    // 위치는 화면 중앙으로 고정
+    position_x: 50,
+    position_y: 50
   };
 }
 
@@ -393,12 +405,6 @@ function updateOverlayPreview() {
 
   $("#overlayOpacityValue").textContent =
     `${Math.round(settings.opacity * 100)}%`;
-
-  $("#overlayPositionXValue").textContent =
-    `${settings.position_x}%`;
-
-  $("#overlayPositionYValue").textContent =
-    `${settings.position_y}%`;
 
   image.style.opacity = settings.opacity;
 
@@ -437,8 +443,6 @@ function openOverlaySettings(item) {
   $("#overlayHeight").value = 300;
   $("#overlayOpacity").value = 100;
   $("#overlayKeepRatio").checked = true;
-  $("#overlayPositionX").value = 50;
-  $("#overlayPositionY").value = 50;
 
   $("#overlayUrlArea").hidden = true;
   $("#overlayUrl").value = "";
@@ -496,16 +500,18 @@ gallery.addEventListener("click", async e => {
   "#overlayWidth",
   "#overlayHeight",
   "#overlayOpacity",
-  "#overlayKeepRatio",
-  "#overlayPositionX",
-  "#overlayPositionY"
+  "#overlayKeepRatio"
 ].forEach(selector => {
-  $(selector).addEventListener(
+  const element = $(selector);
+
+  if (!element) return;
+
+  element.addEventListener(
     "input",
     updateOverlayPreview
   );
 
-  $(selector).addEventListener(
+  element.addEventListener(
     "change",
     updateOverlayPreview
   );
