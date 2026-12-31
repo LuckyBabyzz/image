@@ -65,6 +65,23 @@ async function api(path, options = {}) {
   return data;
 }
 
+// 이미지 번호 가져오기
+function getImageNumber(item) {
+  if (
+    item.image_number === null ||
+    item.image_number === undefined ||
+    item.image_number === ""
+  ) {
+    return null;
+  }
+
+  const number = Number(item.image_number);
+
+  return Number.isInteger(number) && number >= 0
+    ? number
+    : null;
+}
+
 // GIF 이미지인지 확인
 function isGifImage(item) {
   const mimeType = String(
@@ -75,14 +92,15 @@ function isGifImage(item) {
     ""
   ).toLowerCase();
 
-  if (mimeType === "image/gif") {
+  if (mimeType.startsWith("image/gif")) {
     return true;
   }
 
   try {
     const url = new URL(item.image_url, location.origin);
+
     return url.pathname.toLowerCase().endsWith(".gif");
-  } catch (e) {
+  } catch {
     return String(item.image_url || "")
       .split("?")[0]
       .toLowerCase()
@@ -96,6 +114,7 @@ async function loadImages() {
     const data = await api("/api/images");
 
     images = data.images || [];
+
     render();
   } catch (e) {
     gallery.innerHTML = `
@@ -108,19 +127,87 @@ async function loadImages() {
   }
 }
 
-// 이미지 카드 출력
-function render() {
+// 이미지 목록 정렬 및 필터링
+function getFilteredImages() {
   const query = $("#search").value.trim().toLowerCase();
   const category = $("#categoryFilter").value;
+  const sortType = $("#numberSort").value;
+  const rangeType = $("#numberRange").value;
 
-  const filtered = images.filter(item => {
+  let filtered = images.filter(item => {
+    const number = getImageNumber(item);
+
     const matchesText =
-      `${item.title} ${item.note || ""} ${item.category || ""}`
+      `${item.title || ""} ${item.note || ""} ${item.category || ""} ${number ?? ""}`
         .toLowerCase()
         .includes(query);
 
-    return matchesText && (!category || item.category === category);
+    const matchesCategory =
+      !category || item.category === category;
+
+    let matchesRange = true;
+
+    if (rangeType === "under10000") {
+      matchesRange = number !== null && number < 10000;
+    }
+
+    if (rangeType === "over10000") {
+      matchesRange = number !== null && number >= 10000;
+    }
+
+    if (rangeType === "none") {
+      matchesRange = number === null;
+    }
+
+    return (
+      matchesText &&
+      matchesCategory &&
+      matchesRange
+    );
   });
+
+  // 번호 오름차순
+  if (sortType === "asc") {
+    filtered.sort((a, b) => {
+      const aNumber = getImageNumber(a);
+      const bNumber = getImageNumber(b);
+
+      if (aNumber === null && bNumber === null) return 0;
+      if (aNumber === null) return 1;
+      if (bNumber === null) return -1;
+
+      return aNumber - bNumber;
+    });
+  }
+
+  // 번호 내림차순
+  else if (sortType === "desc") {
+    filtered.sort((a, b) => {
+      const aNumber = getImageNumber(a);
+      const bNumber = getImageNumber(b);
+
+      if (aNumber === null && bNumber === null) return 0;
+      if (aNumber === null) return 1;
+      if (bNumber === null) return -1;
+
+      return bNumber - aNumber;
+    });
+  }
+
+  // 최신순
+  else {
+    filtered.sort((a, b) => {
+      return new Date(b.created_at || 0) -
+        new Date(a.created_at || 0);
+    });
+  }
+
+  return filtered;
+}
+
+// 이미지 카드 출력
+function render() {
+  const filtered = getFilteredImages();
 
   $("#imageCount").textContent = `${images.length} IMAGES`;
   $("#resultCount").textContent = `${filtered.length}개`;
@@ -136,16 +223,18 @@ function render() {
         </strong>
         <p>
           ${images.length
-            ? "검색어나 카테고리를 바꿔보세요."
+            ? "검색어나 번호, 카테고리를 바꿔보세요."
             : "관리자 메뉴에서 첫 이미지를 등록해 보세요."}
         </p>
       </div>
     `;
+
     return;
   }
 
   gallery.innerHTML = filtered.map(item => {
     const isGif = isGifImage(item);
+    const imageNumber = getImageNumber(item);
 
     return `
       <article class="image-card">
@@ -155,6 +244,7 @@ function render() {
             alt="${escapeHtml(item.title)}"
             loading="lazy"
           >
+
           <span class="source-tag">
             ${isGif
               ? "GIF"
@@ -166,15 +256,24 @@ function render() {
 
         <div class="card-body">
           <div class="card-top">
-            <span class="category">${escapeHtml(item.category)}</span>
+            <span class="category">
+              ${escapeHtml(item.category || "기타")}
+            </span>
+
+            ${imageNumber !== null ? `
+              <span class="image-number">
+                NO. ${imageNumber}
+              </span>
+            ` : ""}
           </div>
 
           <h3>${escapeHtml(item.title)}</h3>
 
-          <div class="note">${escapeHtml(item.note || " ")}</div>
+          <div class="note">
+            ${escapeHtml(item.note || " ")}
+          </div>
 
           <div class="card-actions">
-
             ${isGif ? `
               <button
                 class="button button-primary"
@@ -190,13 +289,6 @@ function render() {
                 이미지 복사
               </button>
             `}
-
-            <button
-              class="button"
-              data-download="${escapeHtml(item.id)}"
-            >
-              저장
-            </button>
 
             ${token ? `
               <button
@@ -223,7 +315,9 @@ async function copyImage(item) {
 
   try {
     if (!navigator.clipboard || !window.ClipboardItem) {
-      throw new Error("이 브라우저는 이미지 복사를 지원하지 않습니다.");
+      throw new Error(
+        "이 브라우저는 이미지 복사를 지원하지 않습니다."
+      );
     }
 
     const response = await fetch(item.image_url);
@@ -242,10 +336,12 @@ async function copyImage(item) {
     const bitmap = await createImageBitmap(blob);
 
     const canvas = document.createElement("canvas");
+
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
 
     const context = canvas.getContext("2d");
+
     context.drawImage(bitmap, 0, 0);
 
     bitmap.close();
@@ -267,47 +363,8 @@ async function copyImage(item) {
     toast("이미지를 복사했어요.");
   } catch (e) {
     console.error(e);
+
     toast(e.message || "이미지 복사에 실패했습니다.");
-  }
-}
-
-// 이미지 저장
-async function downloadImage(item) {
-  if (!item) return;
-
-  try {
-    const response = await fetch(item.image_url);
-
-    if (!response.ok) {
-      throw new Error();
-    }
-
-    const blob = await response.blob();
-    const objectUrl = URL.createObjectURL(blob);
-
-    const extension = {
-      "image/png": ".png",
-      "image/jpeg": ".jpg",
-      "image/webp": ".webp",
-      "image/gif": ".gif",
-      "image/avif": ".avif"
-    }[blob.type] || "";
-
-    const a = document.createElement("a");
-
-    a.href = objectUrl;
-    a.download =
-      (item.title.replace(/[\\/:*?"<>|]/g, "_") || "image") +
-      extension;
-
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-  } catch (e) {
-    window.open(item.image_url, "_blank", "noopener");
-    toast("새 창에서 이미지를 열었어요.");
   }
 }
 
@@ -328,12 +385,18 @@ function updateOverlayPreview() {
   const settings = getOverlaySettings();
   const image = $("#overlayPreviewImage");
 
-  $("#overlayWidthValue").textContent = `${settings.width}px`;
-  $("#overlayHeightValue").textContent = `${settings.height}px`;
+  $("#overlayWidthValue").textContent =
+    `${settings.width}px`;
+
+  $("#overlayHeightValue").textContent =
+    `${settings.height}px`;
+
   $("#overlayOpacityValue").textContent =
     `${Math.round(settings.opacity * 100)}%`;
+
   $("#overlayPositionXValue").textContent =
     `${settings.position_x}%`;
+
   $("#overlayPositionYValue").textContent =
     `${settings.position_y}%`;
 
@@ -379,18 +442,24 @@ function openOverlaySettings(item) {
 
   $("#overlayUrlArea").hidden = true;
   $("#overlayUrl").value = "";
+
   overlayMessage("");
 
   updateOverlayPreview();
+
   overlayDialog.showModal();
 }
 
 // 카드 버튼 이벤트
 gallery.addEventListener("click", async e => {
-  const copyId = e.target.closest("[data-copy]")?.dataset.copy;
-  const overlayId = e.target.closest("[data-overlay]")?.dataset.overlay;
-  const downloadId = e.target.closest("[data-download]")?.dataset.download;
-  const deleteId = e.target.closest("[data-delete]")?.dataset.delete;
+  const copyId =
+    e.target.closest("[data-copy]")?.dataset.copy;
+
+  const overlayId =
+    e.target.closest("[data-overlay]")?.dataset.overlay;
+
+  const deleteId =
+    e.target.closest("[data-delete]")?.dataset.delete;
 
   if (copyId) {
     return copyImage(
@@ -404,19 +473,17 @@ gallery.addEventListener("click", async e => {
     );
   }
 
-  if (downloadId) {
-    return downloadImage(
-      images.find(x => String(x.id) === downloadId)
-    );
-  }
-
-  if (deleteId && confirm("이 이미지를 보관함에서 삭제할까요?")) {
+  if (
+    deleteId &&
+    confirm("이 이미지를 보관함에서 삭제할까요?")
+  ) {
     try {
       await api(`/api/images/${deleteId}`, {
         method: "DELETE"
       });
 
       toast("삭제했습니다.");
+
       await loadImages();
     } catch (err) {
       toast(err.message);
@@ -433,20 +500,28 @@ gallery.addEventListener("click", async e => {
   "#overlayPositionX",
   "#overlayPositionY"
 ].forEach(selector => {
-  $(selector).addEventListener("input", updateOverlayPreview);
-  $(selector).addEventListener("change", updateOverlayPreview);
-});
+  $(selector).addEventListener(
+    "input",
+    updateOverlayPreview
+  );
 
-// 비율 유지 기능
-$("#overlayKeepRatio").addEventListener("change", () => {
-  updateOverlayPreview();
+  $(selector).addEventListener(
+    "change",
+    updateOverlayPreview
+  );
 });
 
 // 방송용 설정 저장 및 URL 생성
 $("#createOverlayButton").addEventListener("click", async () => {
-  if (!selectedOverlayImage || !isGifImage(selectedOverlayImage)) return;
+  if (
+    !selectedOverlayImage ||
+    !isGifImage(selectedOverlayImage)
+  ) {
+    return;
+  }
 
   const button = $("#createOverlayButton");
+
   button.disabled = true;
   button.textContent = "저장 중...";
 
@@ -474,14 +549,20 @@ $("#createOverlayButton").addEventListener("click", async () => {
     $("#overlayUrl").value = url;
     $("#overlayUrlArea").hidden = false;
 
-    overlayMessage("설정을 저장하고 방송용 URL을 생성했어요.", false);
+    overlayMessage(
+      "설정을 저장하고 방송용 URL을 생성했어요.",
+      false
+    );
+
     toast("방송용 URL 생성 완료");
   } catch (e) {
     console.error(e);
+
     overlayMessage(e.message);
   } finally {
     button.disabled = false;
-    button.textContent = "설정 저장 및 방송용 URL 생성";
+    button.textContent =
+      "설정 저장 및 방송용 URL 생성";
   }
 });
 
@@ -493,9 +574,11 @@ $("#copyOverlayUrlButton").addEventListener("click", async () => {
 
   try {
     await navigator.clipboard.writeText(url);
+
     toast("방송용 URL을 복사했어요.");
   } catch (e) {
     $("#overlayUrl").select();
+
     toast("주소를 선택했어요. Ctrl+C로 복사해 주세요.");
   }
 });
@@ -514,6 +597,10 @@ overlayDialog.addEventListener("click", e => {
 // 검색 및 카테고리
 $("#search").addEventListener("input", render);
 $("#categoryFilter").addEventListener("change", render);
+
+// 번호 정렬 및 필터
+$("#numberSort").addEventListener("change", render);
+$("#numberRange").addEventListener("change", render);
 
 // 관리자 메뉴 열기
 $("#adminOpen").addEventListener("click", () => {
@@ -560,6 +647,7 @@ $("#loginButton").addEventListener("click", async () => {
     $("#password").value = "";
 
     message("관리자 로그인 완료", false);
+
     render();
   } catch (e) {
     message(e.message);
@@ -636,6 +724,7 @@ $("#logoutButton").addEventListener("click", () => {
   $("#loginPanel").hidden = false;
 
   render();
+
   message("로그아웃했습니다.", false);
 });
 
